@@ -1,0 +1,12 @@
+# Normalize line endings so Windows CRLF does not pollute diffs.
+* text=auto eol=lf
+
+# Binary assets must never be converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.db binary
