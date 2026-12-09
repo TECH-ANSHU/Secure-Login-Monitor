@@ -166,11 +166,18 @@ def query_all(sql: str, params: tuple = ()) -> list:
 
 
 def execute(sql: str, params: tuple = ()) -> int:
-    """Run INSERT/UPDATE/DELETE, commit, and return lastrowid or rowcount."""
+    """Run INSERT/UPDATE/DELETE, commit, and return a useful number.
+
+    For INSERT the id of the new row is returned; for UPDATE/DELETE the number
+    of affected rows. (sqlite3's ``lastrowid`` is *not* reliable after an
+    UPDATE, which is why the statement type is checked explicitly.)
+    """
     conn = get_db()
     cursor = conn.execute(sql, params)
     conn.commit()
-    return cursor.lastrowid if cursor.lastrowid else cursor.rowcount
+    if sql.lstrip()[:6].upper() == "INSERT":
+        return cursor.lastrowid
+    return cursor.rowcount
 
 
 # ---------------------------------------------------------------------------

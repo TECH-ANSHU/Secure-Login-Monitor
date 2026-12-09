@@ -491,8 +491,26 @@ body.is-anon .content { display: grid; place-items: center; min-height: 100vh; p
 .auth-alt { margin-top: 18px; font-size: .85rem; color: var(--muted); text-align: center; }
 .auth-foot { font-size: .74rem; color: #5c6b84; text-align: center; letter-spacing: .03em; }
 
-/* ---------- Error page ---------- */
-.error-card { text-align: center; max-width: 420px; }
+/* ---------- Blocked-IP notice on the login page ---------- */
+.blocked-banner {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, .42);
+  background: rgba(248, 113, 113, .1);
+  font-size: .84rem;
+}
+.blocked-banner strong { display: block; margin-bottom: 4px; color: #fecaca; }
+.blocked-banner p { color: #fca5a5; line-height: 1.5; }
+.blocked-banner .mono { font-family: var(--mono); color: #fecaca; }
+
+/* Live mismatch highlight used by static/js/app.js */
+.input.input-invalid {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, .14);
+}
+
+/* ---------- Error page ---------- */.error-card { text-align: center; max-width: 420px; }
 .error-code {
   font-size: 3.4rem; font-weight: 800; line-height: 1;
   margin-bottom: 6px;

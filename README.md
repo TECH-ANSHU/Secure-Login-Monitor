@@ -8,8 +8,8 @@ Team: **Anshuman Polai · Numan Raza · Pradeep Palai**
 
 ---
 
-> **Build status:** Phase 1 (setup) and Phase 2 (database + authentication) complete.
-> Full documentation is added in Phase 6.
+> **Build status:** Phases 1-3 complete (setup, authentication, monitoring and
+> rule-based detection). Full documentation is added in Phase 6.
 
 ## What this project is
 

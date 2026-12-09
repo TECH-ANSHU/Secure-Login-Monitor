@@ -20,6 +20,17 @@
     <h2 class="auth-title">Sign in</h2>
     <p class="muted auth-sub">Use your registered account to continue.</p>
 
+    {% if blocked_until %}
+      <div class="blocked-banner">
+        <strong>Sign-in temporarily blocked</strong>
+        <p>
+          Too many failed attempts came from this network. The block lifts
+          automatically at <span class="mono">{{ blocked_until }}</span> UTC — no
+          admin action is needed.
+        </p>
+      </div>
+    {% endif %}
+
     <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
       {{ form.hidden_tag() }}
 

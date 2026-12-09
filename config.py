@@ -102,6 +102,29 @@ class BaseConfig:
     ANOMALY_BUSINESS_START_HOUR = _env_int("ANOMALY_BUSINESS_START_HOUR", 6)
     ANOMALY_BUSINESS_END_HOUR = _env_int("ANOMALY_BUSINESS_END_HOUR", 22)
 
+    # "Many failures in a short time" burst rule (wider than the brute-force
+    # window so it can also catch slow, spread-out guessing).
+    ALERT_BURST_ATTEMPTS = _env_int("ALERT_BURST_ATTEMPTS", 10)
+    ALERT_BURST_WINDOW_SECONDS = _env_int("ALERT_BURST_WINDOW_SECONDS", 300)
+
+    # "Repeated failures against one account from one IP".
+    ALERT_REPEAT_ATTEMPTS = _env_int("ALERT_REPEAT_ATTEMPTS", 3)
+
+    # Repeat-offender rule: how many earlier alerts from one IP count.
+    ALERT_REPEAT_OFFENDER_COUNT = _env_int("ALERT_REPEAT_OFFENDER_COUNT", 3)
+    ALERT_REPEAT_OFFENDER_WINDOW_SECONDS = _env_int(
+        "ALERT_REPEAT_OFFENDER_WINDOW_SECONDS", 86400
+    )
+
+    # Do not re-create the same alert for the same IP inside this period,
+    # otherwise one attack would generate hundreds of identical rows.
+    ALERT_COOLDOWN_SECONDS = _env_int("ALERT_COOLDOWN_SECONDS", 600)
+
+    # ---------- Proxy handling ----------
+    # X-Forwarded-For can be forged by the client. Only trust it when the app
+    # really sits behind a reverse proxy we control.
+    TRUST_PROXY_HEADERS = _env_bool("TRUST_PROXY_HEADERS", False)
+
     # ---------- Password policy ----------
     PASSWORD_MIN_LENGTH = 8
     PASSWORD_MAX_LENGTH = 72  # bcrypt silently truncates past 72 bytes

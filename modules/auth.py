@@ -21,13 +21,14 @@ import re
 from functools import wraps
 
 import bcrypt
-from flask import (Blueprint, abort, flash, redirect, render_template, request,
-                   session, url_for)
+from flask import (Blueprint, abort, flash, make_response, redirect,
+                   render_template, request, session, url_for)
 from flask_wtf import FlaskForm
 from wtforms import PasswordField, StringField, SubmitField
 from wtforms.validators import DataRequired, EqualTo, Length, ValidationError
 
 import database
+from modules import detection, monitoring
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -272,6 +273,38 @@ def login():
         return redirect(url_for("home"))
 
     form = LoginForm()
+    ip_address = monitoring.get_client_ip()
+
+    # ------------------------------------------------------------------
+    # A blocked IP never reaches the password check at all.
+    # GET is still served (with a notice) so the user understands why.
+    # ------------------------------------------------------------------
+    block = monitoring.active_block(ip_address)
+    if block is not None:
+        if request.method == "POST":
+            attempted = (request.form.get("username") or "unknown").strip().lower()[:64]
+            monitoring.record_attempt(
+                attempted, ip_address, "failed", monitoring.REASON_IP_BLOCKED
+            )
+            remaining = monitoring.seconds_until_unblock(block)
+            wait_text = (
+                f"{remaining} second(s)" if remaining < 60
+                else f"about {(remaining + 59) // 60} minute(s)"
+            )
+            flash(
+                f"Too many failed sign-in attempts from your network. "
+                f"Try again in {wait_text}.",
+                "error",
+            )
+            response = make_response(
+                render_template("login.html", form=form, blocked_until=block["expires_at"]),
+                429,
+            )
+            response.headers["Retry-After"] = str(remaining)
+            return response
+
+        return render_template("login.html", form=form, blocked_until=block["expires_at"])
+
     if form.validate_on_submit():
         username = (form.username.data or "").strip().lower()
         password = form.password.data or ""
@@ -281,15 +314,31 @@ def login():
         if user is None:
             # Burn the same CPU time as a real check (timing-attack defence).
             verify_password(password, _DUMMY_HASH)
+            monitoring.record_attempt(
+                username, ip_address, "failed", monitoring.REASON_UNKNOWN_USER
+            )
+            detection.evaluate_failed_login(username, ip_address)
             flash(GENERIC_LOGIN_ERROR, "error")
         elif not verify_password(password, user["password_hash"]):
+            monitoring.record_attempt(
+                username, ip_address, "failed", monitoring.REASON_BAD_PASSWORD
+            )
+            # Rule engine runs after the attempt is stored, so the failed
+            # attempt itself is part of the count.
+            detection.evaluate_failed_login(username, ip_address)
             flash(GENERIC_LOGIN_ERROR, "error")
         else:
+            monitoring.record_attempt(username, ip_address, "success", None)
+            detection.evaluate_successful_login(username, ip_address)
             start_session(user)
             flash(f"Welcome back, {user['username']}.", "success")
             return redirect(_safe_next(request.args.get("next")) or url_for("home"))
 
     elif request.method == "POST":
+        monitoring.record_attempt(
+            (request.form.get("username") or "unknown"),
+            ip_address, "failed", monitoring.REASON_MISSING_FIELDS,
+        )
         flash("Please enter both username and password.", "error")
 
     return render_template("login.html", form=form)
