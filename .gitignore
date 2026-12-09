@@ -1,0 +1,43 @@
+# ---------- Secrets ----------
+# Real environment file — NEVER commit this (holds SECRET_KEY, admin password)
+.env
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# ---------- Virtual environment ----------
+venv/
+.venv/
+env/
+
+# ---------- Runtime data ----------
+# The SQLite database is created at runtime and must not be committed
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Testing / tooling ----------
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ---------- Editors / OS ----------
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+
+# ---------- Logs ----------
+*.log
+logs/
