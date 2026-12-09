@@ -107,6 +107,9 @@ class BaseConfig:
     PASSWORD_MAX_LENGTH = 72  # bcrypt silently truncates past 72 bytes
     USERNAME_MIN_LENGTH = 3
     USERNAME_MAX_LENGTH = 32
+    # bcrypt work factor. 12 is the production value; tests lower it to keep
+    # the suite fast (never lower it for real users).
+    BCRYPT_ROUNDS = _env_int("BCRYPT_ROUNDS", 12)
 
     # ---------- Misc ----------
     JSON_SORT_KEYS = False
@@ -158,6 +161,8 @@ class TestingConfig(BaseConfig):
     BRUTE_FORCE_MAX_ATTEMPTS = 5
     BRUTE_FORCE_WINDOW_SECONDS = 60
     BRUTE_FORCE_BLOCK_SECONDS = 300
+    # Cost 4 keeps bcrypt fast in the test suite (~1 ms instead of ~250 ms).
+    BCRYPT_ROUNDS = 4
 
 
 _CONFIGS = {

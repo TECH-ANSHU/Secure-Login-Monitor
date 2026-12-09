@@ -1,8 +1,8 @@
 """
 app.py
 ======
-Application entry point. Builds the Flask app, wires in configuration and
-security headers, and starts the development server.
+Application entry point: builds the Flask app, switches on CSRF protection,
+initialises the database, registers blueprints, and adds security headers.
 
 Run it with:
     python app.py
@@ -11,23 +11,37 @@ Run it with:
 from __future__ import annotations
 
 import os
-import secrets
 import sys
 from datetime import datetime
 
-from flask import Flask, jsonify, render_template_string
+from flask import Flask, jsonify, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from werkzeug.routing import BuildError
 
+import database
 from config import BASE_DIR, get_config
+from modules.auth import auth_bp, current_user, login_required
 
-# --------------------------------------------------------------------------
-# Application factory
-# --------------------------------------------------------------------------
-def create_app(config_name: str | None = None) -> Flask:
+csrf = CSRFProtect()
+
+# Sidebar navigation. "endpoint" is looked up with url_for(); if the
+# blueprint does not exist yet the link is rendered as disabled, so the
+# menu is always accurate without hard-coding booleans.
+NAV_ITEMS = [
+    {"endpoint": "home",           "label": "Overview",        "icon": "home",   "admin_only": False},
+    {"endpoint": "dashboard.index", "label": "Dashboard",      "icon": "grid",   "admin_only": True},
+    {"endpoint": "logs.index",     "label": "Login Logs",      "icon": "list",   "admin_only": True},
+    {"endpoint": "alerts.index",   "label": "Security Alerts", "icon": "bell",   "admin_only": True},
+    {"endpoint": "blocked.index",  "label": "Blocked IPs",     "icon": "shield", "admin_only": True},
+    {"endpoint": "users.index",    "label": "User Management", "icon": "users",  "admin_only": True},
+]
+
+
+def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
     """Create and configure a Flask application instance.
 
-    Using a factory (instead of a module-level ``app = Flask(__name__)``)
-    means tests can build their own throw-away app with the testing config,
-    so pytest never touches the real database.
+    Tests call ``create_app("testing", {"DATABASE_PATH": ...})`` to get an
+    isolated app, so pytest never touches the real database.
     """
     app = Flask(
         __name__,
@@ -35,10 +49,11 @@ def create_app(config_name: str | None = None) -> Flask:
         static_folder=os.path.join(BASE_DIR, "static"),
     )
 
-    config_class = get_config(config_name)
-    app.config.from_object(config_class)
+    app.config.from_object(get_config(config_name))
+    if overrides:
+        app.config.update(overrides)
 
-    # ---- Fail loudly if production has no SECRET_KEY -------------------
+    # ---- Refuse to start in production with unsafe settings -----------
     if app.config.get("ENV_NAME") == "production":
         if not app.config.get("SECRET_KEY"):
             raise RuntimeError(
@@ -47,31 +62,64 @@ def create_app(config_name: str | None = None) -> Flask:
             )
         if not app.config.get("SESSION_COOKIE_SECURE"):
             raise RuntimeError(
-                "Production requires SESSION_COOKIE_SECURE=1 (HTTPS cookies)."
+                "Production requires SESSION_COOKIE_SECURE=1 (HTTPS-only cookies)."
             )
-    elif app.config.get("SECRET_KEY", "").startswith("dev-only-insecure-key"):
+    elif str(app.config.get("SECRET_KEY", "")).startswith("dev-only-insecure-key"):
         print(
             "[WARN] Using the built-in DEVELOPMENT secret key. "
             "Copy .env.example to .env and set a real SECRET_KEY.",
             file=sys.stderr,
         )
 
-    # ---- Make sure instance/ exists (SQLite lives there) --------------
+    # ---- Filesystem + database ----------------------------------------
     os.makedirs(app.config["INSTANCE_DIR"], exist_ok=True)
+    database.init_app(app)
+
+    # ---- Extensions ---------------------------------------------------
+    csrf.init_app(app)
+
+    # ---- Blueprints ---------------------------------------------------
+    app.register_blueprint(auth_bp)
+
+    # ------------------------------------------------------------------
+    # Template helpers: build the sidebar from NAV_ITEMS
+    # ------------------------------------------------------------------
+    @app.context_processor
+    def inject_nav():
+        items = []
+        for item in NAV_ITEMS:
+            try:
+                url = url_for(item["endpoint"])
+            except BuildError:
+                url = None
+            prefix = item["endpoint"].split(".")[0]
+            active = (
+                request.endpoint is not None
+                and (request.endpoint == item["endpoint"]
+                     or request.endpoint.startswith(prefix + "."))
+            )
+            items.append({**item, "url": url, "active": active and url is not None})
+        return {"nav_items": items, "current_year": datetime.now().year}
 
     # ------------------------------------------------------------------
     # Security headers on every response
     # ------------------------------------------------------------------
     @app.after_request
     def add_security_headers(response):
-        # Stop browsers from guessing a file is a different type
         response.headers["X-Content-Type-Options"] = "nosniff"
-        # Do not let other sites embed our pages in a frame (clickjacking)
         response.headers["X-Frame-Options"] = "DENY"
-        # Do not leak the full URL to third parties
         response.headers["Referrer-Policy"] = "same-origin"
-        # Explicitly forbid powerful browser APIs we do not use
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        # Only our own code, styles, scripts and images may load.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+            "script-src 'self'; font-src 'self'; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        )
+        # Authenticated pages must not be left in browser caches.
+        if session.get("user_id"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
         return response
 
     # ------------------------------------------------------------------
@@ -79,104 +127,93 @@ def create_app(config_name: str | None = None) -> Flask:
     # ------------------------------------------------------------------
     @app.route("/health")
     def health():
-        """Tiny JSON endpoint — proves the server is alive."""
+        """Tiny JSON endpoint used to prove the server is alive."""
         return jsonify(
             status="ok",
             environment=app.config.get("ENV_NAME"),
+            database=os.path.basename(app.config["DATABASE_PATH"]),
             time=datetime.now().isoformat(timespec="seconds"),
         )
 
     @app.route("/")
-    def hello():
-        """TEMPORARY hello page for Phase 1 — replaced by the login
-        redirect in Phase 2."""
-        return render_template_string(HELLO_PAGE, app_name="Secure Login Monitor")
+    @login_required
+    def home():
+        """Temporary landing page; becomes a redirect to the dashboard later."""
+        conn = database.get_db()
+        stats = {
+            "user_count": database.count_users(conn),
+            "log_count": conn.execute("SELECT COUNT(*) FROM login_logs").fetchone()[0],
+        }
+        return render_template("home.html", user=current_user(), stats=stats)
 
     # ------------------------------------------------------------------
-    # Friendly error pages (no stack traces shown to the user)
+    # Friendly error pages (never leak stack traces to the browser)
     # ------------------------------------------------------------------
-    @app.errorhandler(404)
-    def not_found(_error):
-        return render_template_string(ERROR_PAGE, code=404, message="Page not found"), 404
-
     @app.errorhandler(403)
     def forbidden(_error):
         return (
-            render_template_string(
-                ERROR_PAGE, code=403, message="You do not have permission to view this page."
+            render_template(
+                "error.html",
+                code=403,
+                title="Access denied",
+                message="You do not have permission to view this page.",
             ),
             403,
+        )
+
+    @app.errorhandler(404)
+    def not_found(_error):
+        return (
+            render_template(
+                "error.html",
+                code=404,
+                title="Page not found",
+                message="The page you asked for does not exist.",
+            ),
+            404,
+        )
+
+    @app.errorhandler(400)
+    def bad_request(_error):
+        return (
+            render_template(
+                "error.html",
+                code=400,
+                title="Bad request",
+                message="The request could not be understood.",
+            ),
+            400,
+        )
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(error):
+        # Expired or missing CSRF token: this is a security event, not a bug.
+        return (
+            render_template(
+                "error.html",
+                code=400,
+                title="Security check failed",
+                message="Your form token was missing or expired. Please go back and try again.",
+            ),
+            400,
+        )
+
+    @app.errorhandler(500)
+    def server_error(_error):
+        return (
+            render_template(
+                "error.html",
+                code=500,
+                title="Server error",
+                message="Something went wrong on our side. Please try again.",
+            ),
+            500,
         )
 
     return app
 
 
-# --------------------------------------------------------------------------
-# Phase-1 placeholder pages (inline HTML so no extra template files yet)
-# --------------------------------------------------------------------------
-HELLO_PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ app_name }} — Phase 1</title>
-  <style>
-    :root { --navy:#0b1220; --charcoal:#141b2b; --cyan:#22d3ee; --blue:#3b82f6; }
-    * { box-sizing: border-box; }
-    body {
-      margin:0; min-height:100vh; display:grid; place-items:center;
-      background:radial-gradient(circle at 20% 0%, #16233c 0%, var(--navy) 55%);
-      color:#e6edf7; font-family:"Segoe UI", system-ui, sans-serif;
-    }
-    .card {
-      background:var(--charcoal); border:1px solid #24304a; border-radius:16px;
-      padding:40px 46px; text-align:center; max-width:560px;
-      box-shadow:0 18px 50px rgba(0,0,0,.45);
-    }
-    h1 { margin:0 0 6px; font-size:1.6rem; letter-spacing:.2px; }
-    .brand { color:var(--cyan); }
-    .badge {
-      display:inline-block; margin-bottom:18px; padding:5px 12px; border-radius:999px;
-      font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
-      background:rgba(34,211,238,.12); color:var(--cyan); border:1px solid rgba(34,211,238,.35);
-    }
-    p { color:#9fb0c9; line-height:1.6; margin:.5rem 0; }
-    code {
-      background:#0b1220; border:1px solid #24304a; border-radius:6px;
-      padding:2px 6px; color:#7dd3fc; font-size:.86rem;
-    }
-    .ok { color:#34d399; font-weight:600; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="badge">Phase 1 · Setup complete</div>
-    <h1><span class="brand">Secure Login</span> &amp; Brute-Force Monitor</h1>
-    <p>Flask is running, Jinja is rendering, and the project layout is in place.</p>
-    <p class="ok">✔ Server OK &nbsp;·&nbsp; ✔ Templates OK &nbsp;·&nbsp; ✔ venv OK</p>
-    <p style="margin-top:18px;font-size:.85rem">
-      Health check: <code>/health</code>
-    </p>
-  </div>
-</body>
-</html>"""
-
-ERROR_PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>{{ code }}</title>
-<style>
-  body{background:#0b1220;color:#e6edf7;font-family:"Segoe UI",system-ui,sans-serif;
-       display:grid;place-items:center;min-height:100vh;margin:0;text-align:center}
-  h1{font-size:3rem;margin:0;color:#22d3ee}
-  a{color:#7dd3fc}
-</style></head>
-<body><div><h1>{{ code }}</h1><p>{{ message }}</p><p><a href="/">Go home</a></p></div></body>
-</html>"""
-
-
-# --------------------------------------------------------------------------
 # Development server
-# --------------------------------------------------------------------------
 app = create_app()
 
 if __name__ == "__main__":

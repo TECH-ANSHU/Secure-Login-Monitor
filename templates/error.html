@@ -1,0 +1,27 @@
+{# Standalone error page: no sidebar, no database access, safe to render
+   even when the app is in a bad state. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ code }} &middot; Secure Login Monitor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="is-anon">
+  <main class="content">
+    <div class="auth-shell">
+      <div class="auth-card error-card">
+        <p class="error-code">{{ code }}</p>
+        <h2 class="auth-title">{{ title }}</h2>
+        <p class="muted">{{ message }}</p>
+        <div class="error-actions">
+          <a class="btn btn-primary" href="{{ url_for('home') }}">Back to home</a>
+          <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
