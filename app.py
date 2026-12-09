@@ -20,6 +20,7 @@ from werkzeug.routing import BuildError
 
 import database
 from config import BASE_DIR, get_config
+from modules import dashboard, views
 from modules.auth import auth_bp, current_user, login_required
 
 csrf = CSRFProtect()
@@ -28,12 +29,12 @@ csrf = CSRFProtect()
 # blueprint does not exist yet the link is rendered as disabled, so the
 # menu is always accurate without hard-coding booleans.
 NAV_ITEMS = [
-    {"endpoint": "home",           "label": "Overview",        "icon": "home",   "admin_only": False},
-    {"endpoint": "dashboard.index", "label": "Dashboard",      "icon": "grid",   "admin_only": True},
-    {"endpoint": "logs.index",     "label": "Login Logs",      "icon": "list",   "admin_only": True},
-    {"endpoint": "alerts.index",   "label": "Security Alerts", "icon": "bell",   "admin_only": True},
-    {"endpoint": "blocked.index",  "label": "Blocked IPs",     "icon": "shield", "admin_only": True},
-    {"endpoint": "users.index",    "label": "User Management", "icon": "users",  "admin_only": True},
+    {"endpoint": "home",            "label": "Overview",        "icon": "home",   "admin_only": False},
+    {"endpoint": "dashboard.index", "label": "Dashboard",       "icon": "grid",   "admin_only": True},
+    {"endpoint": "admin.logs",      "label": "Login Logs",      "icon": "list",   "admin_only": True},
+    {"endpoint": "admin.alerts",    "label": "Security Alerts", "icon": "bell",   "admin_only": True},
+    {"endpoint": "admin.blocked",   "label": "Blocked IPs",     "icon": "shield", "admin_only": True},
+    {"endpoint": "admin.users",     "label": "User Management", "icon": "users",  "admin_only": True},
 ]
 
 
@@ -80,6 +81,22 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     # ---- Blueprints ---------------------------------------------------
     app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard.bp)
+    app.register_blueprint(views.bp)
+
+    # ------------------------------------------------------------------
+    # Jinja filters
+    # ------------------------------------------------------------------
+    @app.template_filter("localtime")
+    def localtime_filter(value, fmt: str = "%d %b %H:%M"):
+        """Render a stored UTC timestamp in the viewer's local time."""
+        if not value:
+            return "—"
+        try:
+            moment = database.from_db_time(str(value))
+        except (ValueError, TypeError):
+            return value
+        return moment.astimezone().strftime(fmt)
 
     # ------------------------------------------------------------------
     # Template helpers: build the sidebar from NAV_ITEMS
@@ -92,13 +109,13 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
                 url = url_for(item["endpoint"])
             except BuildError:
                 url = None
-            prefix = item["endpoint"].split(".")[0]
-            active = (
-                request.endpoint is not None
-                and (request.endpoint == item["endpoint"]
-                     or request.endpoint.startswith(prefix + "."))
+            items.append(
+                {
+                    **item,
+                    "url": url,
+                    "active": url is not None and request.endpoint == item["endpoint"],
+                }
             )
-            items.append({**item, "url": url, "active": active and url is not None})
         return {"nav_items": items, "current_year": datetime.now().year}
 
     # ------------------------------------------------------------------

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}User Management &middot; Secure Login Monitor{% endblock %}
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h2>Users</h2>
+    <p class="muted">
+      Promote trusted people to admin, or remove accounts. Deleting a user
+      keeps their login history so the audit trail stays intact.
+    </p>
+  </div>
+</section>
+
+<div class="card-grid card-grid-3">
+  <article class="card stat-card">
+    <p class="stat-label">Total users</p>
+    <p class="stat-value">{{ rows|length }}</p>
+    <p class="stat-note">All accounts</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Administrators</p>
+    <p class="stat-value">{{ admin_count }}</p>
+    <p class="stat-note">At least one must remain</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Standard users</p>
+    <p class="stat-value">{{ rows|length - admin_count }}</p>
+    <p class="stat-note">No admin access</p>
+  </article>
+</div>
+
+<section class="card">
+  <header class="card-head">
+    <h3>All accounts</h3>
+    <span class="muted small">Passwords are stored only as bcrypt hashes</span>
+  </header>
+
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Created</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for user in rows %}
+          <tr>
+            <td class="muted">{{ user.id }}</td>
+            <td>
+              {{ user.username }}
+              {% if user.id == current_user_id %}<span class="badge badge-info">you</span>{% endif %}
+            </td>
+            <td>{{ user.email }}</td>
+            <td>
+              <span class="badge badge-{{ 'info' if user.role == 'admin' else 'muted' }}">{{ user.role }}</span>
+            </td>
+            <td class="nowrap">{{ user.created_at|localtime }}</td>
+            <td class="nowrap table-actions">
+              {% if user.id != current_user_id %}
+                <form method="post" action="{{ url_for('admin.change_role', user_id=user.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">
+                    {{ 'Make user' if user.role == 'admin' else 'Make admin' }}
+                  </button>
+                </form>
+                <form method="post" action="{{ url_for('admin.delete_user', user_id=user.id) }}"
+                      data-confirm="Delete {{ user.username }}? Their login history will be kept.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              {% else %}
+                <span class="muted small">cannot modify yourself</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

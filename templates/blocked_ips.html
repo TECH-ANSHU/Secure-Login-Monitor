@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Blocked IPs &middot; Secure Login Monitor{% endblock %}
+{% block page_title %}Blocked &amp; Suspicious IPs{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h2>Blocked &amp; suspicious IPs</h2>
+    <p class="muted">
+      Blocks created by rule R1 expire automatically. You can lift one early if
+      you have verified the user is legitimate.
+    </p>
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <h3>Active blocks</h3>
+    <span class="badge badge-{{ 'danger' if blocks else 'success' }}">{{ blocks|length }} active</span>
+  </header>
+
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr><th>IP address</th><th>Blocked at</th><th>Expires</th><th>Remaining</th><th>Reason</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for item in blocks %}
+          <tr>
+            <td class="mono">{{ item.row.ip_address }}</td>
+            <td class="nowrap">{{ item.row.blocked_at|localtime }}</td>
+            <td class="nowrap">{{ item.row.expires_at|localtime }}</td>
+            <td><span class="badge badge-warning">{{ item.remaining_label }}</span></td>
+            <td class="details-cell" title="{{ item.row.reason }}">{{ item.row.reason }}</td>
+            <td class="nowrap">
+              <form method="post" action="{{ url_for('admin.unblock', block_id=item.row.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Unblock</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="empty-state">No IP is currently blocked.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <h3>Block an IP manually</h3>
+  </header>
+  <form class="filters filters-inline" method="post" action="{{ url_for('admin.manual_block') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="filter-field">
+      <label class="label" for="m-ip">IP address</label>
+      <input class="input" id="m-ip" name="ip_address" placeholder="192.0.2.10" required>
+    </div>
+    <div class="filter-field">
+      <label class="label" for="m-minutes">Duration (minutes)</label>
+      <input class="input" id="m-minutes" name="minutes" type="number" min="1" max="1440" value="15">
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-primary" type="submit">Block IP</button>
+    </div>
+  </form>
+  <p class="hint">
+    Manual blocks are recorded in the same table and still expire on their own.
+  </p>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <h3>Most suspicious sources (last 24 h)</h3>
+  </header>
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr><th>IP address</th><th>Failed attempts</th><th>Distinct usernames</th><th>Last seen</th><th>Currently</th></tr>
+      </thead>
+      <tbody>
+        {% for row in suspicious %}
+          <tr>
+            <td class="mono">{{ row.ip_address }}</td>
+            <td>{{ row.failures }}</td>
+            <td>{{ row.usernames }}</td>
+            <td class="nowrap">{{ row.last_seen|localtime }}</td>
+            <td>
+              {% set blocked_now = blocks|selectattr('row.ip_address', 'equalto', row.ip_address)|list %}
+              <span class="badge badge-{{ 'danger' if blocked_now else 'muted' }}">
+                {{ 'blocked' if blocked_now else 'watching' }}
+              </span>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="empty-state">No failed attempts in the last 24 hours.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <h3>Expired blocks</h3>
+    <span class="muted small">most recent 10</span>
+  </header>
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr><th>IP address</th><th>Blocked at</th><th>Expired at</th><th>Reason</th></tr>
+      </thead>
+      <tbody>
+        {% for row in history %}
+          <tr>
+            <td class="mono">{{ row.ip_address }}</td>
+            <td class="nowrap">{{ row.blocked_at|localtime }}</td>
+            <td class="nowrap">{{ row.expires_at|localtime }}</td>
+            <td class="details-cell" title="{{ row.reason }}">{{ row.reason }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="empty-state">No expired blocks yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

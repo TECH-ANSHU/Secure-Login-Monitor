@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; Secure Login Monitor{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h2>Security overview</h2>
+    <p class="muted">
+      Detection is <strong>rule-based</strong> (fixed thresholds, no AI/ML).
+      Numbers refresh automatically every 5&nbsp;seconds.
+      <span class="live-dot" data-live-status title="Live polling status"></span>
+      <span class="live-label" data-live-label>live</span>
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.logs') }}">Full audit log</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.alerts') }}">All alerts</a>
+  </div>
+</section>
+
+<div class="card-grid card-grid-stats">
+  <article class="card stat-card">
+    <p class="stat-label">Total users</p>
+    <p class="stat-value" data-stat="users">{{ stats.users }}</p>
+    <p class="stat-note">Registered accounts</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Login attempts</p>
+    <p class="stat-value" data-stat="attempts">{{ stats.attempts }}</p>
+    <p class="stat-note">All time</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Successful</p>
+    <p class="stat-value" data-stat="successes">{{ stats.successes }}</p>
+    <p class="stat-note">Passed bcrypt check</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Failed</p>
+    <p class="stat-value" data-stat="failures">{{ stats.failures }}</p>
+    <p class="stat-note">Rejected attempts</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Brute-force detections</p>
+    <p class="stat-value" data-stat="brute_force_detections">{{ stats.brute_force_detections }}</p>
+    <p class="stat-note">Rule R1 fired</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Blocked IPs now</p>
+    <p class="stat-value" data-stat="blocked_ips">{{ stats.blocked_ips }}</p>
+    <p class="stat-note">Auto-expiring blocks</p>
+  </article>
+</div>
+
+<div class="chart-grid">
+  <section class="card chart-card">
+    <header class="card-head">
+      <h3>Success vs failed</h3>
+      <span class="badge badge-muted" data-stat="total_alerts">{{ stats.total_alerts }} alerts</span>
+    </header>
+    <div class="chart-box"><canvas id="chart-outcome" height="220"></canvas></div>
+  </section>
+
+  <section class="card chart-card chart-wide">
+    <header class="card-head">
+      <h3>Login activity &mdash; last 24 hours</h3>
+    </header>
+    <div class="chart-box"><canvas id="chart-activity" height="220"></canvas></div>
+  </section>
+
+  <section class="card chart-card">
+    <header class="card-head">
+      <h3>Alert distribution</h3>
+      <span class="badge badge-danger" data-stat="open_alerts">{{ stats.open_alerts }} open</span>
+    </header>
+    <div class="chart-box"><canvas id="chart-alerts" height="220"></canvas></div>
+  </section>
+</div>
+
+<div class="split-grid">
+  <section class="card">
+    <header class="card-head">
+      <h3>Recent alerts</h3>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.alerts') }}">View all</a>
+    </header>
+    <div class="table-wrap table-flat">
+      <table class="table">
+        <thead>
+          <tr><th>Time</th><th>Rule</th><th>Severity</th><th>IP</th><th>Status</th></tr>
+        </thead>
+        <tbody data-recent-alerts>
+          {% for alert in recent_alerts %}
+            <tr>
+              <td class="nowrap">{{ alert.timestamp|localtime }}</td>
+              <td>{{ alert_labels.get(alert.alert_type, alert.alert_type) }}</td>
+              <td><span class="badge badge-{{ 'danger' if alert.severity == 'High' else ('warning' if alert.severity == 'Medium' else 'info') }}">{{ alert.severity }}</span></td>
+              <td class="mono">{{ alert.ip_address }}</td>
+              <td><span class="badge badge-{{ 'success' if alert.status == 'Resolved' else 'muted' }}">{{ alert.status }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="empty-state">No alerts yet — the rule engine is watching.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card-head">
+      <h3>Recent activity</h3>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.logs') }}">View all</a>
+    </header>
+    <div class="table-wrap table-flat">
+      <table class="table">
+        <thead>
+          <tr><th>Time</th><th>Username</th><th>IP</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          {% for log in recent_logs %}
+            <tr>
+              <td class="nowrap">{{ log.timestamp|localtime }}</td>
+              <td>{{ log.username }}</td>
+              <td class="mono">{{ log.ip_address }}</td>
+              <td>
+                <span class="badge badge-{{ 'success' if log.status == 'success' else 'danger' }}">{{ log.status }}</span>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="empty-state">No login attempts recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

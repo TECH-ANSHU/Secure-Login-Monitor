@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Login Logs &middot; Secure Login Monitor{% endblock %}
+{% block page_title %}Login Logs{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h2>Authentication audit log</h2>
+    <p class="muted">
+      Every login attempt, successful or not. Times are shown in your local
+      time zone; the database stores UTC.
+    </p>
+  </div>
+</section>
+
+<form class="filters card" method="get" action="{{ url_for('admin.logs') }}">
+  <div class="filter-field">
+    <label class="label" for="f-username">Username</label>
+    <input class="input" id="f-username" name="username" type="search"
+           value="{{ filters.get('username', '') }}" placeholder="contains...">
+  </div>
+  <div class="filter-field">
+    <label class="label" for="f-ip">IP address</label>
+    <input class="input" id="f-ip" name="ip_address" type="search"
+           value="{{ filters.get('ip_address', '') }}" placeholder="e.g. 127.0.0">
+  </div>
+  <div class="filter-field">
+    <label class="label" for="f-status">Status</label>
+    <select class="input" id="f-status" name="status">
+      <option value="">Any</option>
+      <option value="success" {{ 'selected' if filters.get('status') == 'success' }}>Success</option>
+      <option value="failed" {{ 'selected' if filters.get('status') == 'failed' }}>Failed</option>
+    </select>
+  </div>
+  <div class="filter-field">
+    <label class="label" for="f-from">From date</label>
+    <input class="input" id="f-from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}">
+  </div>
+  <div class="filter-field">
+    <label class="label" for="f-to">To date</label>
+    <input class="input" id="f-to" name="date_to" type="date" value="{{ filters.get('date_to', '') }}">
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">Apply filters</button>
+    <a class="btn btn-ghost" href="{{ url_for('admin.logs') }}">Reset</a>
+  </div>
+</form>
+
+<section class="card">
+  <header class="card-head">
+    <h3>{{ total }} attempt{{ '' if total == 1 else 's' }} found</h3>
+    <span class="muted small">Page {{ page }} of {{ pages }}</span>
+  </header>
+
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Time (local)</th>
+          <th>Username</th>
+          <th>IP address</th>
+          <th>Status</th>
+          <th>Failure reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in rows %}
+          <tr>
+            <td class="nowrap">{{ log.timestamp|localtime }}</td>
+            <td>{{ log.username }}</td>
+            <td class="mono">{{ log.ip_address }}</td>
+            <td>
+              <span class="badge badge-{{ 'success' if log.status == 'success' else 'danger' }}">
+                {{ log.status }}
+              </span>
+            </td>
+            <td class="muted small">{{ log.failure_reason or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="empty-state">No attempts match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pages > 1 %}
+    <nav class="pagination" aria-label="Pagination">
+      {% if page > 1 %}
+        <a class="page-link" href="{{ url_for('admin.logs', page=page-1, **filters) }}">&larr; Previous</a>
+      {% else %}
+        <span class="page-link is-disabled">&larr; Previous</span>
+      {% endif %}
+
+      <span class="page-info">{{ page }} / {{ pages }}</span>
+
+      {% if page < pages %}
+        <a class="page-link" href="{{ url_for('admin.logs', page=page+1, **filters) }}">Next &rarr;</a>
+      {% else %}
+        <span class="page-link is-disabled">Next &rarr;</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

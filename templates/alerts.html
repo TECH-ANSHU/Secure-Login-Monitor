@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Security Alerts &middot; Secure Login Monitor{% endblock %}
+{% block page_title %}Security Alerts{% endblock %}
+
+{% block content %}
+<section class="page-intro">
+  <div>
+    <h2>Security alerts</h2>
+    <p class="muted">
+      Raised by the rule-based detectors. Resolve an alert once you have
+      investigated it &mdash; the investigation record is then closed.
+    </p>
+  </div>
+</section>
+
+<div class="card-grid card-grid-3">
+  <article class="card stat-card">
+    <p class="stat-label">Open</p>
+    <p class="stat-value">{{ open_count }}</p>
+    <p class="stat-note">Need review</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">Resolved</p>
+    <p class="stat-value">{{ resolved_count }}</p>
+    <p class="stat-note">Closed by an admin</p>
+  </article>
+  <article class="card stat-card">
+    <p class="stat-label">High severity</p>
+    <p class="stat-value">{{ severity_counts['High'] }}</p>
+    <p class="stat-note">Brute force / spraying</p>
+  </article>
+</div>
+
+<form class="filters card" method="get" action="{{ url_for('admin.alerts') }}">
+  <div class="filter-field">
+    <label class="label" for="a-status">Status</label>
+    <select class="input" id="a-status" name="status">
+      <option value="">Any</option>
+      <option value="Open" {{ 'selected' if filters.status == 'Open' }}>Open</option>
+      <option value="Resolved" {{ 'selected' if filters.status == 'Resolved' }}>Resolved</option>
+    </select>
+  </div>
+  <div class="filter-field">
+    <label class="label" for="a-severity">Severity</label>
+    <select class="input" id="a-severity" name="severity">
+      <option value="">Any</option>
+      {% for level in ['High', 'Medium', 'Low'] %}
+        <option value="{{ level }}" {{ 'selected' if filters.severity == level }}>{{ level }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">Apply</button>
+    <a class="btn btn-ghost" href="{{ url_for('admin.alerts') }}">Reset</a>
+  </div>
+</form>
+
+<section class="card">
+  <header class="card-head">
+    <h3>{{ rows|length }} alert{{ '' if rows|length == 1 else 's' }}</h3>
+  </header>
+
+  <div class="table-wrap table-flat">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Time (local)</th>
+          <th>Rule</th>
+          <th>Severity</th>
+          <th>Username</th>
+          <th>IP</th>
+          <th>Details</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in rows %}
+          <tr>
+            <td class="nowrap">{{ alert.timestamp|localtime }}</td>
+            <td class="nowrap">{{ alert_labels.get(alert.alert_type, alert.alert_type) }}</td>
+            <td>
+              <span class="badge badge-{{ 'danger' if alert.severity == 'High' else ('warning' if alert.severity == 'Medium' else 'info') }}">
+                {{ alert.severity }}
+              </span>
+            </td>
+            <td>{{ alert.username or '—' }}</td>
+            <td class="mono">{{ alert.ip_address or '—' }}</td>
+            <td class="details-cell" title="{{ alert.description }}">{{ alert.description }}</td>
+            <td>
+              <span class="badge badge-{{ 'success' if alert.status == 'Resolved' else 'muted' }}">
+                {{ alert.status }}
+              </span>
+            </td>
+            <td class="nowrap">
+              {% if alert.status == 'Open' %}
+                <form method="post" action="{{ url_for('admin.resolve_alert', alert_id=alert.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">Resolve</button>
+                </form>
+              {% else %}
+                <span class="muted small">&mdash;</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="empty-state">No alerts match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

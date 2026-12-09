@@ -88,9 +88,24 @@
     confirm.addEventListener("input", check);
   }
 
+  /* ------------------------------------------------------------------
+     4. Confirm destructive actions (CSP-safe: no inline onclick)
+     ------------------------------------------------------------------ */
+  function initConfirmForms() {
+    var forms = document.querySelectorAll("form[data-confirm]");
+    Array.prototype.forEach.call(forms, function (form) {
+      form.addEventListener("submit", function (event) {
+        if (!window.confirm(form.getAttribute("data-confirm"))) {
+          event.preventDefault();
+        }
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initFlashAutoDismiss();
     initStrengthMeter();
     initConfirmMatch();
+    initConfirmForms();
   });
 })();

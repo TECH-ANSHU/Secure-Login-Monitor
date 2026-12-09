@@ -88,3 +88,21 @@ def login(client):
         )
 
     return _login
+
+
+@pytest.fixture
+def admin_user(create_user):
+    """An administrator account for the admin-page tests."""
+    return create_user(
+        username="boss", email="boss@example.local", password="BossPass1!", role="admin"
+    )
+
+
+@pytest.fixture
+def admin_client(client, admin_user):
+    """A test client already signed in as an administrator."""
+    response = client.post(
+        "/login", data={"username": admin_user["username"], "password": admin_user["password"]}
+    )
+    assert response.status_code == 302, "admin login fixture must succeed"
+    return client
