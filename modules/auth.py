@@ -41,7 +41,7 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 
 SPECIAL_CHARS = set("!@#$%^&*()-_=+[]{};:,.<>?/|~`\"'\\")
 
-# A tiny blocklist. Not a real dictionary attack defender â€” just stops the
+# A tiny blocklist. Not a real dictionary-attack defender - just stops the
 # obvious choices a student demo always tries.
 COMMON_PASSWORDS = {
     "password", "password1", "password123", "12345678", "123456789",

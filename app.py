@@ -91,7 +91,8 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
     def localtime_filter(value, fmt: str = "%d %b %H:%M"):
         """Render a stored UTC timestamp in the viewer's local time."""
         if not value:
-            return "—"
+            return "\u2014"   # em dash placeholder, kept as an escape so the
+                              # source file stays pure ASCII
         try:
             moment = database.from_db_time(str(value))
         except (ValueError, TypeError):

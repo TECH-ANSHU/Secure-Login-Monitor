@@ -8,9 +8,9 @@ Team: **Anshuman Polai · Numan Raza · Pradeep Palai**
 
 ---
 
-> **Build status:** Phases 1-4 complete (setup, authentication, monitoring and
-> detection, admin dashboard and management pages). Documentation is completed
-> in Phase 6.
+> **Build status:** Phases 1-5 complete (setup, authentication, monitoring and
+> detection, dashboard, attack simulation and security testing). Full
+> documentation is completed in Phase 6.
 
 ## What this project is
 

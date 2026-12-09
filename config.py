@@ -85,7 +85,7 @@ class BaseConfig:
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600  # token valid for one hour
 
-    # ---------- Anti-caché for authenticated pages ----------
+    # ---------- Anti-cache for authenticated pages ----------
     # (templates send no-store headers so the browser "Back" button cannot
     # show another user's dashboard after logout)
 
