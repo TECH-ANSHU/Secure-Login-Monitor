@@ -993,7 +993,7 @@ bcrypt, CSRF, parameterized SQL, RBAC, CSP, expiring blocks and a test suite.
 | `06b892e` | 3 | login monitoring, rules R1-R6, alerts, auto-expiring blocks, 18 tests |
 | `b504e9a` | 4 | dashboard + Chart.js polling, logs, alerts, blocked IPs, users, 36 tests |
 | `553c8be` | 5 | local attack simulator, security tests, 38 tests |
-| *(this)* | 6 | documentation, demo script, viva preparation |
+| `0df3c61` | 6 | documentation, demo script, viva preparation, database reset script |
 
 **Verification:** `python -m pytest` → **121 passed**.
 
